@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1668c7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta charset="utf-8">
+<title>My Day Clock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;800&display=swap">
+<style>
+/* Layout: one clock for the current 12 hours; controls beside it in landscape, above it in portrait; list hidden until asked for */
+:root{--bg:#eaf4fb;--card:#fff;--ink:#17324d;--soft:#587089;--line:#cadcea;--accent:#1668c7;--onaccent:#fff;--hand:#e0483c;
+--head:'Fredoka',ui-rounded,system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1d2b;--card:#182a3d;--ink:#eaf4fb;--soft:#9db4ca;--line:#2d455d;--accent:#69b1ff;--onaccent:#0b1a29;--hand:#ff7a6e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1d2b;--card:#182a3d;--ink:#eaf4fb;--soft:#9db4ca;--line:#2d455d;--accent:#69b1ff;--onaccent:#0b1a29;--hand:#ff7a6e;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:600 17px/1.35 var(--body);padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:14px;min-height:48px;padding:6px 14px;font-weight:800}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.app{display:flex;flex-direction:column;gap:4px;height:100%;padding-block:4px}
+.bar{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between}
+.bar .row{gap:4px;flex-wrap:nowrap}
+.bar button{min-height:40px;min-width:40px;padding:2px 8px;border-radius:11px;font-size:15px}
+.bar .date{flex:none;font:600 15px var(--head)}
+.status{flex:1;min-width:230px;display:flex;gap:10px;align-items:center;justify-content:center;line-height:1.15}
+.main-area{flex:1;min-height:0;display:flex;gap:6px}
+.clocks{flex:1;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:4px}
+.half{position:relative;min-width:0;min-height:0}
+.flip{position:absolute;left:0;top:0;z-index:1;min-width:56px;padding:4px 8px;line-height:1.15}
+.half.live .flip{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.face{width:100%;height:100%}
+.face svg{width:100%;height:100%;display:block}
+.half:not(.live) .rim{stroke:var(--line)!important}
+.slice{cursor:pointer}
+.slice:focus-visible{outline:none;stroke:var(--ink);stroke-width:3}
+.digital{font:600 30px/1 var(--head);font-variant-numeric:tabular-nums;white-space:nowrap}
+.digital small{display:none}
+.now{min-width:0;font-size:13px}
+.now b{display:block;font:600 17px/1.2 var(--head)}
+.now span{color:var(--soft)}
+.plan{width:min(300px,34%);display:flex;flex-direction:column;min-height:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.date{flex:1;text-align:center;font:600 21px var(--head)}
+ul{list-style:none;margin:0;padding:2px;overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.app li{display:flex;gap:6px;align-items:stretch}
+li .slot{flex:1;min-width:0;display:flex;gap:8px;align-items:center;text-align:left;border-left-width:8px;min-height:44px;padding:4px 8px;font-size:15px}
+.slot .ic{font-size:20px}
+.slot .n{display:block;overflow-wrap:anywhere}
+.slot .t{display:block;color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+li.current .slot{outline:3px solid var(--accent)}
+li.done .n{text-decoration:line-through;color:var(--soft)}
+.tick{width:46px;min-height:44px;padding:0;font-size:20px}
+.empty{color:var(--soft);text-align:center;padding:24px 8px;display:block}
+.note{color:var(--soft);font-size:14px;text-align:center}
+.veil{position:fixed;inset:0;background:rgba(5,15,28,.6);display:grid;place-items:center;padding:16px;z-index:5}
+.box{background:var(--bg);border-radius:22px;padding:18px;width:min(560px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px}
+h2{margin:0;font:600 24px var(--head)}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.icons button{font-size:14px;padding:6px 2px}
+.icons i{display:block;font-size:30px;font-style:normal}
+.icons button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--accent)}
+.step{display:flex;align-items:center;gap:8px}
+.step label{width:92px;flex:none}
+.step input[type=time]{flex:1;min-width:0;text-align:center;font:600 19px var(--head);font-variant-numeric:tabular-nums;padding:4px}
+.step input[type=time]::-webkit-calendar-picker-indicator{margin:0;padding:0}
+@media (max-width:480px){.step{gap:6px}.step input[type=time]{font-size:17px;padding:2px}.step button{width:44px;padding:0}.step label[for^=time]{width:44px}.step input[type=time]::-webkit-calendar-picker-indicator{display:none}}
+.step button{width:56px;flex:none;font-size:24px}
+input,textarea,select{font:inherit;width:100%;min-height:48px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:8px 12px}
+textarea{font:13px monospace}
+.warn{color:var(--hand);min-height:1.3em}
+@media (max-aspect-ratio:1/1){
+ html,body{height:auto;min-height:100%}
+ .app{height:auto}
+ .main-area{flex-direction:column}
+ .clocks{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
+ .face{height:auto;aspect-ratio:1}
+ .bar{justify-content:center}
+ .status{order:3;flex-basis:100%}
+ .plan{width:100%}
+ ul{overflow:visible}
+}
+/* landscape: controls move to a side column so the clock gets the full height */
+@media (min-aspect-ratio:5/4){
+ .app{flex-direction:row}
+ .bar{flex-direction:column;flex-wrap:nowrap;justify-content:space-between;align-items:stretch;width:clamp(180px,22vw,270px);flex:none;min-height:0;overflow:auto}
+ .bar .row{flex-wrap:wrap;justify-content:center}
+ .status{flex:none;min-width:0;flex-direction:column;gap:6px;text-align:center}
+ .digital{font-size:clamp(34px,5vw,64px)}
+ .now{font-size:15px}
+ .now b{font-size:clamp(18px,2vw,26px)}
+ .note{position:fixed;bottom:0;right:0;z-index:2;background:var(--card)}
+}
+</style>
+
+<div class="app">
+ <div class="bar">
+  <div class="row"><button id="prev" aria-label="Day before">◀</button><button class="date" id="date" title="Go to today"></button><button id="next" aria-label="Day after">▶</button></div>
+  <div class="status"><div class="digital" id="digital"></div><div class="now" aria-live="polite"><b id="nowText"></b><span id="nextText"></span></div></div>
+  <div class="row"><button class="main" id="add" aria-label="Add activity" title="Add activity">＋</button><button id="plans" aria-label="My plans" title="My plans">⭐</button><button id="listBtn" aria-label="Show or hide the list" title="List" aria-pressed="false">📋</button><button id="sound" aria-pressed="false">🔕</button><button id="full" aria-label="Full screen" title="Full screen" hidden>⛶</button></div>
+ </div>
+ <div class="note" id="note" hidden></div>
+ <div class="main-area">
+  <div class="clocks">
+   <section class="half" id="half0"><button class="flip" id="flip0">☀️ am<br>⇄</button><div class="face"><svg id="clock0" viewBox="-110 -110 220 220" role="group" aria-label="Morning clock"></svg></div></section>
+   <section class="half" id="half1"><button class="flip" id="flip1">🌙 pm<br>⇄</button><div class="face"><svg id="clock1" viewBox="-110 -110 220 220" role="group" aria-label="Afternoon and night clock"></svg></div></section>
+  </div>
+  <section class="plan" id="plan" aria-label="Timetable list" hidden><ul id="list"></ul></section>
+ </div>
+</div>
+<div class="veil" id="veil" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
+
+<script>
+const KEY='myDayClock.v1';
+const ACTS=[['🌅','Wake up'],['🪥','Brush teeth'],['🚿','Bath'],['🍳','Breakfast'],['🏫','School'],['🍚','Lunch'],['📚','Homework'],['📖','Reading'],['⚽','Play outside'],['🧩','Play'],['🎨','Art'],['🎹','Music'],['📺','Screen time'],['🧹','Help at home'],['🍲','Dinner'],['😴','Sleep'],['⭐','My own']];
+const COLORS=['#f28c28','#2e9e6b','#8a63d2','#e0558a','#1f9bb5','#c9a000','#4a7de0','#d9553f'];
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmt=m=>{m%=1440;const h=Math.floor(m/60);return `${h%12||12}:${pad(m%60)} ${h<12?'am':'pm'}`};
+const color=a=>COLORS[Math.max(0,ACTS.findIndex(x=>x[0]===a.icon))%COLORS.length];
+const mk=(h,m,dur,icon,name)=>({id:uid(),start:h*60+m,dur,icon,name,done:false});
+
+const sample=()=>({days:{},plans:{
+ 'School day':[mk(6,30,30,'🌅','Wake up'),mk(7,30,360,'🏫','School'),mk(13,30,45,'🍚','Lunch'),mk(15,0,60,'📚','Homework'),mk(17,0,60,'⚽','Play outside'),mk(19,0,45,'🍲','Dinner'),mk(21,0,30,'😴','Sleep')],
+ 'Free day':[mk(8,0,30,'🌅','Wake up'),mk(8,30,30,'🍳','Breakfast'),mk(9,30,45,'📖','Reading'),mk(10,30,90,'🧩','Play'),mk(12,30,45,'🍚','Lunch'),mk(14,0,60,'🎨','Art'),mk(17,0,60,'⚽','Play outside'),mk(19,0,45,'🍲','Dinner'),mk(21,0,30,'😴','Sleep')]
+}});
+const valid=s=>s&&typeof s.days==='object'&&typeof s.plans==='object';
+let store,canSave=true,firstRun=false;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(valid(s))store=s}catch(e){}
+const copy=items=>items.map(a=>({...a,id:uid(),done:false}));
+if(!store){firstRun=true;store=sample()}
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const weekday=k=>new Date(k+'T12:00').getDay();
+const sig=l=>JSON.stringify(l.map(a=>[a.start,a.dur,a.name,!!a.done]).sort((x,y)=>x[0]-y[0]));
+/* add the weekly routine to data saved by the first version */
+function migrate(){
+ store.auto=store.auto||{};
+ if(store.week)return;
+ store.week={};
+ DAYS.forEach((d,i)=>{const n=i%6?'School day':'Free day';store.week[i]=Object.hasOwn(store.plans,n)?n:''});
+ const t=dkey(new Date()),ex=sample().plans['Free day'];
+ for(const k in store.days)if(k>=t&&sig(store.days[k])===sig(ex))delete store.days[k];
+}
+migrate();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store));canSave=true}catch(e){canSave=false}}
+save();
+
+let view=dkey(new Date()),lastToday=view,soundOn=false,audio,lastMin=-1;
+const routine=k=>(store.plans[store.week[weekday(k)]]||[]).map(a=>({...a,done:false}));
+const changedDay=k=>!!store.days[k]&&!store.auto[k];
+/* a date you changed keeps its own list; today and later follow the weekday plan; past days show what was recorded */
+const items=k=>(changedDay(k)||k<dkey(new Date())?store.days[k]||[]:routine(k)).slice().sort((a,b)=>a.start-b.start);
+const setDay=(k,list)=>{store.days[k]=list;delete store.auto[k]};
+function record(){const t=dkey(new Date());if(!changedDay(t)){store.days[t]=routine(t);store.auto[t]=true;save()}}
+const current=()=>{const n=new Date(),m=n.getHours()*60+n.getMinutes();const l=items(dkey(n));return{m,now:l.find(a=>a.start<=m&&m<a.start+a.dur),next:l.find(a=>a.start>m)}};
+
+/* ---------- clock ---------- */
+const NS='http://www.w3.org/2000/svg';
+const pt=(deg,r)=>[r*Math.sin(deg*Math.PI/180),-r*Math.cos(deg*Math.PI/180)];
+const node=(parent,tag,at,text)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(text!=null)e.textContent=text;parent.append(e);return e};
+function makeClock(half){
+ const svg=$('clock'+half);
+ node(svg,'circle',{class:'rim',r:108,style:'fill:var(--card);stroke:var(--accent);stroke-width:3'});
+ const slices=node(svg,'g',{});
+ for(let i=0;i<60;i++){const[a,b]=pt(i*6,i%5?85:83),[c,d]=pt(i*6,88);node(svg,'line',{x1:a,y1:b,x2:c,y2:d,style:`stroke:var(--soft);stroke-width:${i%5?.5:1.6};pointer-events:none`})}
+ for(let h=1;h<=12;h++){const[x,y]=pt(h*30,97);node(svg,'text',{x,y,'text-anchor':'middle','dominant-baseline':'central',style:'fill:var(--ink);font:600 13px var(--head)'},h)}
+ const hands=node(svg,'g',{style:'pointer-events:none'});
+ const hand=(len,w,col,op)=>node(hands,'line',{x1:0,y1:8,x2:0,y2:-len,style:`stroke:${col};stroke-width:${w};stroke-linecap:round;opacity:${op}`});
+ const h=hand(44,6,'var(--ink)',.7),m=hand(72,3.5,'var(--accent)',.7),s=hand(86,1.2,'var(--hand)',1);
+ node(hands,'circle',{r:4.5,style:'fill:var(--hand)'});
+ return{slices,hands,h,m,s};
+}
+const clocks=[makeClock(0),makeClock(1)];
+
+/* slices: each clock shows its own 12 hours of the date being viewed */
+function drawSlices(){
+ const n=new Date(),today=dkey(n),m=n.getHours()*60+n.getMinutes(),R=82,list=items(view);
+ clocks.forEach((c,half)=>{
+  c.slices.replaceChildren();
+  const from0=half*720,to0=from0+720,labels=[];
+  const wedge=(from,to,at)=>{
+   const span=(to-from)/2;
+   if(span>=360)return node(c.slices,'circle',{r:R,...at});
+   const a1=(from%720)/2,[x1,y1]=pt(a1,R),[x2,y2]=pt(a1+span,R);
+   return node(c.slices,'path',{d:`M0 0L${x1} ${y1}A${R} ${R} 0 ${span>180?1:0} 1 ${x2} ${y2}Z`,...at});
+  };
+  for(const a of list){
+   const s=Math.max(a.start,from0),e=Math.min(a.start+a.dur,to0);if(e<=s)continue;
+   const isNow=view===today&&a.start<=m&&m<a.start+a.dur;
+   const past=view<today||(view===today&&a.start+a.dur<=m);
+   const w=wedge(s,e,{class:'slice',tabindex:0,role:'button','aria-label':`${a.name}, ${fmt(a.start)} to ${fmt(a.start+a.dur)}${a.done?', done':''}`,fill:color(a),'fill-opacity':isNow?.65:past?.2:.45,stroke:'var(--card)','stroke-width':1.2});
+   w.onclick=()=>edit(a);
+   w.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();edit(a)}};
+   if(isNow){
+    if(m>s)wedge(s,Math.min(m,e),{fill:'var(--card)','fill-opacity':.6,style:'pointer-events:none'});
+    wedge(s,e,{fill:'none',stroke:color(a),'stroke-width':2.5,'stroke-linejoin':'round',style:'pointer-events:none'});
+   }
+   labels.push({a,mid:((s+e)/2-from0)/2,span:(e-s)/2});
+  }
+  /* titles run outwards along the middle of each slice, always the right way up */
+  for(const{a,mid,span}of labels){
+   const[ix,iy]=pt(mid,span<15?66:70);
+   node(c.slices,'text',{x:ix,y:iy,'text-anchor':'middle','dominant-baseline':'central','font-size':Math.max(6,Math.min(13,span*.8)),style:'pointer-events:none'},a.icon+(a.done?'✅':''));
+   if(span<11)continue;
+   const size=Math.min(9,span*.55),[x,y]=pt(mid,35),turn=mid<=180?mid-90:mid+90;
+   const title=a.name.length>14?a.name.slice(0,13)+'…':a.name;
+   const t=node(c.slices,'text',{transform:`translate(${x} ${y}) rotate(${turn})`,'text-anchor':'middle','dominant-baseline':'central',
+    style:`font:600 ${size}px var(--head);fill:var(--ink);stroke:var(--card);stroke-width:2.2;paint-order:stroke;stroke-linejoin:round;pointer-events:none`},title);
+   if(title.length*size*.55>44){t.setAttribute('textLength',44);t.setAttribute('lengthAdjust','spacingAndGlyphs')}
+  }
+ });
+}
+/* follows the real time; tapping the am/pm button looks at the other half for 30 seconds */
+let peek=null,peekTimer;
+function showHalf(){
+ const half=new Date().getHours()<12?0:1,shown=peek??half;
+ clocks.forEach((c,i)=>{
+  c.hands.style.display=i===half?'':'none';
+  $('half'+i).hidden=i!==shown;
+  $('half'+i).classList.toggle('live',i===half);
+ });
+}
+[0,1].forEach(i=>{
+ $('flip'+i).setAttribute('aria-label',i?'Show the morning clock':'Show the afternoon and night clock');
+ $('flip'+i).onclick=()=>{
+  clearTimeout(peekTimer);
+  const other=1-i;
+  peek=other===(new Date().getHours()<12?0:1)?null:other;
+  if(peek!==null&&view===dkey(new Date()))peekTimer=setTimeout(()=>{peek=null;showHalf()},30000);
+  showHalf();
+  $('flip'+other).focus();
+ };
+});
+function chime(){
+ if(!soundOn||!audio)return;
+ [660,880,1100].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.25;o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.5)})
+}
+function tick(){
+ const n=new Date(),h=n.getHours(),mi=n.getMinutes(),s=n.getSeconds();
+ const half=h<12?0:1;
+ showHalf();
+ const c=clocks[half];
+ c.h.setAttribute('transform',`rotate(${(h%12)*30+mi/2})`);
+ c.m.setAttribute('transform',`rotate(${mi*6+s/10})`);
+ c.s.setAttribute('transform',`rotate(${s*6})`);
+ const part=h<12?'morning':h<18?'afternoon':'night';
+ $('digital').replaceChildren(`${h%12||12}:${pad(mi)}`,el('small',{textContent:part}));
+ $('digital').setAttribute('aria-label',`The time is ${fmt(h*60+mi)}`);
+ const stamp=h*60+mi;if(stamp===lastMin)return;
+ const started=lastMin>=0;lastMin=stamp;
+ const t=dkey(n);if(t!==lastToday){if(view===lastToday)view=t;lastToday=t}
+ render();
+ if(started&&items(t).some(a=>a.start===stamp))chime();
+}
+
+/* ---------- timetable ---------- */
+function render(){
+ record();
+ const today=dkey(new Date()),{m,now,next}=current();
+ const d=new Date(view+'T00:00');
+ $('date').textContent=view===today?'Today':d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+ $('nowText').textContent=now?`Now: ${now.icon} ${now.name}`:'Now: free time';
+ const left=now?now.start+now.dur-m:0;
+ const mins=x=>x>=60?`${Math.floor(x/60)} h ${x%60} min`:`${x} min`;
+ $('nextText').textContent=(now?`${mins(left)} left. `:'')+(next?`Next: ${next.icon} ${next.name} at ${fmt(next.start)}`:'Nothing else today.');
+ $('note').textContent=!canSave?'This browser is not saving. Changes will be lost when you close it.':view<today&&!store.days[view]?'Nothing was recorded that day':'';
+ $('note').hidden=!$('note').textContent;
+ const list=items(view);
+ $('list').replaceChildren(...list.map(a=>{
+  const slot=el('button',{className:'slot',onclick:()=>edit(a)},el('span',{className:'ic',textContent:a.icon}),
+   el('span',{},el('span',{className:'n',textContent:a.name}),el('span',{className:'t',textContent:`${fmt(a.start)} to ${fmt(a.start+a.dur)}`})));
+  slot.style.borderLeftColor=color(a);
+  const tickBtn=el('button',{className:'tick',textContent:a.done?'✅':'⬜',disabled:view>today,onclick:()=>{setDay(view,items(view).map(x=>x.id===a.id?{...x,done:!x.done}:x));changed()}});
+  tickBtn.setAttribute('aria-label',(a.done?'Not done: ':'Done: ')+a.name);
+  return el('li',{className:(view===today&&now&&now.id===a.id?'current ':'')+(a.done?'done':'')},slot,tickBtn);
+ }));
+ if(!list.length)$('list').append(el('li',{className:'empty',textContent:'No activities yet. Tap ＋ Add, or pick one of ⭐ My plans.'}));
+ $('plan').hidden=!store.showList;
+ $('listBtn').setAttribute('aria-pressed',!!store.showList);
+ drawSlices();
+}
+function changed(){firstRun=false;save();render()}
+
+/* ---------- dialogs ---------- */
+const close=()=>{$('veil').hidden=true};
+function open(...kids){$('box').replaceChildren(...kids);$('veil').hidden=false;$('box').querySelector('button')?.focus()}
+$('veil').onclick=e=>{if(e.target===$('veil'))close()};
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+function freeStart(){
+ let s=480;
+ if(view===dkey(new Date())){const n=new Date();s=Math.ceil((n.getHours()*60+n.getMinutes())/15)*15}
+ for(const a of items(view))if(s<a.start+a.dur&&s+30>a.start)s=a.start+a.dur;
+ return Math.min(s,1410);
+}
+function edit(old){
+ const a=old?{...old}:{id:uid(),start:freeStart(),dur:30,icon:'📖',name:'Reading',done:false};
+ const name=el('input',{id:'actName',value:a.name,maxLength:30,oninput:()=>a.name=name.value});
+ name.setAttribute('aria-label','Activity name');
+ const grid=el('div',{className:'icons'});
+ ACTS.forEach(([ic,label])=>{
+  const b=el('button',{type:'button'},el('i',{textContent:ic}),label);
+  b.setAttribute('aria-pressed',ic===a.icon);
+  b.onclick=()=>{a.icon=ic;a.name=ic==='⭐'?'':label;name.value=a.name;[...grid.children].forEach(c=>c.setAttribute('aria-pressed',c===b));if(ic==='⭐')name.focus()};
+  grid.append(b);
+ });
+ let end=a.start+a.dur;
+ const hhmm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
+ const inputs={};
+ const paint=()=>{inputs.Start.value=hhmm(a.start);inputs.End.value=hhmm(end);warn.textContent=''};
+ const setStart=m=>{a.start=Math.max(0,Math.min(1425,m));if(end<=a.start)end=Math.min(1440,a.start+30);paint()};
+ const setEnd=m=>{end=Math.max(15,Math.min(1440,m));paint()};
+ const stepper=(label,get,set)=>{
+  const id='time'+label;
+  const input=inputs[label]=el('input',{type:'time',id,value:hhmm(get())});
+  /* 12:00 am as an end time means midnight at the end of the day */
+  input.onchange=()=>{if(!input.value)return paint();const[h,m]=input.value.split(':').map(Number);const v=h*60+m;set(label==='End'&&v===0?1440:v)};
+  const btn=(t,d,al)=>{const b=el('button',{type:'button',textContent:t,onclick:()=>set(get()+d*15)});b.setAttribute('aria-label',al);return b};
+  return el('div',{className:'step'},el('label',{htmlFor:id,textContent:label}),btn('−',-1,label+' 15 minutes earlier'),input,btn('＋',1,label+' 15 minutes later'));
+ };
+ const warn=el('div',{className:'warn'});
+ const ok=el('button',{className:'main',textContent:'Save',onclick:()=>{
+  a.name=a.name.trim();
+  if(!a.name){warn.textContent='Type a name for your activity.';return}
+  if(end<=a.start){warn.textContent='The end time must be after the start time.';return}
+  a.dur=end-a.start;
+  const others=items(view).filter(x=>x.id!==a.id);
+  const clash=others.find(x=>a.start<x.start+x.dur&&a.start+a.dur>x.start);
+  if(clash){warn.textContent=`That time is taken by ${clash.name} (${fmt(clash.start)} to ${fmt(clash.start+clash.dur)}).`;return}
+  setDay(view,[...others,a]);close();changed();
+ }});
+ const foot=el('div',{className:'row'},ok,el('button',{textContent:'Cancel',onclick:close}));
+ if(old&&view<=dkey(new Date()))foot.append(el('button',{textContent:old.done?'⬜ Not done':'✅ Done',onclick:()=>{setDay(view,items(view).map(x=>x.id===old.id?{...x,done:!x.done}:x));close();changed()}}));
+ if(old)foot.append(el('button',{textContent:'🗑 Remove',onclick:()=>{setDay(view,items(view).filter(x=>x.id!==old.id));close();changed()}}));
+ open(el('h2',{textContent:old?'Change activity':'Add activity'}),grid,name,
+  stepper('Start',()=>a.start,setStart),
+  stepper('End',()=>end,setEnd),
+  warn,foot);
+}
+function plansDialog(msg=''){
+ const status=el('div',{className:'note',textContent:msg});
+ const rows=Object.keys(store.plans).map(n=>{
+  const use=el('button',{textContent:'Use '+n,onclick:()=>{
+   if(items(view).length&&!use.dataset.sure){use.dataset.sure=1;use.textContent='Tap again to replace this day';return}
+   setDay(view,copy(store.plans[n]));close();changed()}});
+  use.style.flex='1';
+  const del=el('button',{textContent:'🗑',onclick:()=>{
+   if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Delete?';return}
+   delete store.plans[n];for(const i in store.week)if(store.week[i]===n)store.week[i]='';changed();plansDialog('Deleted '+n)}});
+  del.setAttribute('aria-label','Delete plan '+n);
+  return el('div',{className:'row'},use,del);
+ });
+ const name=el('input',{id:'planName',placeholder:'Name this day, e.g. Saturday',maxLength:30});
+ const keep=el('button',{className:'main',textContent:'Save this day as a plan',onclick:()=>{
+  const n=name.value.trim();
+  if(!n||!items(view).length){status.textContent=!n?'Type a name first.':'Add an activity first.';return}
+  if(Object.hasOwn(store.plans,n)&&keep.dataset.sure!==n){keep.dataset.sure=n;status.textContent='That name exists. Tap Save again to replace it.';return}
+  store.plans[n]=copy(items(view));changed();plansDialog('Saved '+n)}});
+ const dayName=DAYS[weekday(view)];
+ const week=[1,2,3,4,5,6,0].map(i=>{
+  const pick=el('select',{id:'week'+i},new Option('No plan',''),...Object.keys(store.plans).map(n=>new Option(n,n)));
+  pick.value=store.week[i]||'';
+  pick.onchange=()=>{store.week[i]=pick.value;changed();status.textContent=`${DAYS[i]} updated.`};
+  return el('div',{className:'step'},el('label',{htmlFor:'week'+i,textContent:DAYS[i]}),pick);
+ });
+ const every=el('button',{textContent:`Use this timetable every ${dayName}`,onclick:()=>{
+  if(!items(view).length){status.textContent='Add an activity first.';return}
+  const n=dayName+' plan';
+  if(Object.hasOwn(store.plans,n)&&!every.dataset.sure){every.dataset.sure=1;every.textContent=`Tap again to replace ${n}`;return}
+  store.plans[n]=copy(items(view));store.week[weekday(view)]=n;
+  if(view>=dkey(new Date())){delete store.days[view];delete store.auto[view]}
+  changed();plansDialog(`Every ${dayName} now uses this timetable.`)}});
+ const reset=el('button',{textContent:'↺ Go back to the weekday plan',hidden:!changedDay(view)||view<dkey(new Date()),onclick:()=>{delete store.days[view];close();changed()}});
+ const code=el('textarea',{rows:3,id:'backup'});code.setAttribute('aria-label','Backup text');
+ const parents=el('details',{},el('summary',{textContent:'For parents: backup and restore'}),
+  el('p',{textContent:'Show the text and copy it somewhere safe. To restore, paste it here and tap Restore.'}),code,
+  el('div',{className:'row'},el('button',{textContent:'Show backup',onclick:()=>{code.value=JSON.stringify(store);code.select()}}),
+   el('button',{textContent:'Restore',onclick:()=>{try{const s=JSON.parse(code.value);if(!valid(s))throw 0;store=s;migrate();changed();plansDialog('Restored.')}catch(e){status.textContent='That text is not a backup from this clock.'}}})));
+ open(el('h2',{textContent:'My week'}),...week,every,reset,status,el('h2',{textContent:'My plans'}),...rows,name,keep,parents,el('button',{textContent:'Close',onclick:close}));
+}
+
+const shift=n=>{const d=new Date(view+'T12:00');d.setDate(d.getDate()+n);view=dkey(d);render()};
+$('prev').onclick=()=>shift(-1);
+$('next').onclick=()=>shift(1);
+$('date').onclick=()=>{peek=null;showHalf();view=dkey(new Date());render()};
+$('add').onclick=()=>edit();
+$('listBtn').onclick=()=>{store.showList=!store.showList;save();render()};
+$('plans').onclick=()=>plansDialog();
+$('sound').onclick=()=>{
+ soundOn=!soundOn;
+ if(soundOn){audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();chime()}
+ $('sound').textContent=soundOn?'🔔':'🔕';$('sound').setAttribute('aria-pressed',soundOn);
+};
+$('sound').setAttribute('aria-label','Chime when an activity starts');
+if(document.fullscreenEnabled){
+ $('full').hidden=false;
+ $('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})};
+}
+tick();setInterval(tick,1000);
+</script>
+<script>
+/* tablet extras: work offline, keep the screen on, ask the browser not to clear saved data */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{});
+let lock=null;
+async function stayAwake(){
+ if(!navigator.wakeLock||document.visibilityState!=='visible'||(lock&&!lock.released))return;
+ try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+}
+document.addEventListener('visibilitychange',stayAwake);
+addEventListener('pointerdown',stayAwake);
+stayAwake();
+</script>
