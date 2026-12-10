@@ -417,8 +417,26 @@ function plansDialog(msg=''){
  const padSel=el('select',{id:'topPad',onchange:()=>{store.topPad=+padSel.value;save();applyPad()}},...[0,10,24,40,60,80].map(v=>new Option(v+' px',v)));
  padSel.value=String(store.topPad??24);
  const padRow=el('div',{className:'step'},el('label',{htmlFor:'topPad',textContent:'Top space',style:'width:auto'}),padSel);
- const parents=el('details',{},el('summary',{textContent:'For parents: top space, backup and restore'}),el('p',{textContent:'If the browser bar covers the top of the screen, choose a larger top space.'}),padRow,
-  el('p',{textContent:'Show the text and copy it somewhere safe. To restore, paste it here and tap Restore.'}),code,
+ const pick=el('input',{type:'file',accept:'.json,application/json',hidden:true,id:'backupFile'});
+ let sure=false;
+ pick.onchange=()=>{
+  const f=pick.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!valid(d))throw 0;store=d;migrate();changed();plansDialog('Backup loaded.')}catch(e){status.textContent='That file is not a backup from this clock.'}};
+  r.onerror=()=>{status.textContent='Could not read that file.'};
+  r.readAsText(f);pick.value='';
+ };
+ const saveFile=el('button',{textContent:'💾 Save backup file',onclick:()=>{
+  const n=new Date(),name=`my-day-clock-backup-${dkey(n)}.json`;
+  const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(store,null,1)],{type:'application/json'})),download:name});
+  document.body.append(a);a.click();a.remove();
+  status.textContent=`Saved as ${name}. Check your Downloads folder.`}});
+ const loadFile=el('button',{textContent:'📂 Load backup file',onclick:()=>{
+  if(!sure){sure=true;loadFile.textContent='Tap again: this replaces everything';return}
+  pick.click()}});
+ const fileRow=el('div',{className:'row'},saveFile,loadFile,pick);
+ const parents=el('details',{},el('summary',{textContent:'For parents: top space and backup'}),el('p',{textContent:'If the browser bar covers the top of the screen, choose a larger top space.'}),padRow,
+  fileRow,el('p',{textContent:'No downloads on this device? Show the backup text, copy it somewhere safe and paste it back here to restore.'}),code,
   el('div',{className:'row'},el('button',{textContent:'Show backup',onclick:()=>{code.value=JSON.stringify(store);code.select()}}),
    el('button',{textContent:'Restore',onclick:()=>{try{const s=JSON.parse(code.value);if(!valid(s))throw 0;store=s;migrate();changed();plansDialog('Restored.')}catch(e){status.textContent='That text is not a backup from this clock.'}}})));
  open(el('h2',{textContent:'My week'}),...week,every,reset,status,el('h2',{textContent:'My plans'}),...rows,name,keep,parents,el('button',{textContent:'Close',onclick:close}));
@@ -442,7 +460,7 @@ if(document.fullscreenEnabled){
  $('full').hidden=false;
  $('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})};
 }
-const VERSION='e7319f · 10 Dec 2026 11:28';
+const VERSION='4d5c7c · 10 Dec 2026 11:40';
 $('ver').textContent='version '+VERSION;
 applyPad();
 tick();setInterval(tick,1000);
