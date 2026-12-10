@@ -3,7 +3,7 @@
  "short_name": "My Day",
  "start_url": "./",
  "scope": "./",
- "display": "fullscreen",
+ "display": "standalone",
  "orientation": "landscape",
  "background_color": "#eaf4fb",
  "theme_color": "#1668c7",

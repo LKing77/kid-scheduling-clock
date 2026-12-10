@@ -152,6 +152,7 @@ function migrate(){
  for(const k in store.days)if(k>=t&&sig(store.days[k])===sig(ex))delete store.days[k];
 }
 migrate();
+const applyPad=()=>document.documentElement.style.setProperty('--toppad',(store.topPad??24)+'px');
 function save(){try{localStorage.setItem(KEY,JSON.stringify(store));canSave=true}catch(e){canSave=false}}
 save();
 
@@ -405,7 +406,10 @@ function plansDialog(msg=''){
   changed();plansDialog(`Every ${dayName} now uses this timetable.`)}});
  const reset=el('button',{textContent:'↺ Go back to the weekday plan',hidden:!changedDay(view)||view<dkey(new Date()),onclick:()=>{delete store.days[view];close();changed()}});
  const code=el('textarea',{rows:3,id:'backup'});code.setAttribute('aria-label','Backup text');
- const parents=el('details',{},el('summary',{textContent:'For parents: backup and restore'}),
+ const padSel=el('select',{id:'topPad',onchange:()=>{store.topPad=+padSel.value;save();applyPad()}},...[0,10,24,40,60,80].map(v=>new Option(v+' px',v)));
+ padSel.value=String(store.topPad??24);
+ const padRow=el('div',{className:'step'},el('label',{htmlFor:'topPad',textContent:'Top space',style:'width:auto'}),padSel);
+ const parents=el('details',{},el('summary',{textContent:'For parents: top space, backup and restore'}),el('p',{textContent:'If the browser bar covers the top of the screen, choose a larger top space.'}),padRow,
   el('p',{textContent:'Show the text and copy it somewhere safe. To restore, paste it here and tap Restore.'}),code,
   el('div',{className:'row'},el('button',{textContent:'Show backup',onclick:()=>{code.value=JSON.stringify(store);code.select()}}),
    el('button',{textContent:'Restore',onclick:()=>{try{const s=JSON.parse(code.value);if(!valid(s))throw 0;store=s;migrate();changed();plansDialog('Restored.')}catch(e){status.textContent='That text is not a backup from this clock.'}}})));
@@ -429,12 +433,13 @@ if(document.fullscreenEnabled){
  $('full').hidden=false;
  $('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})};
 }
+applyPad();
 tick();setInterval(tick,1000);
 </script>
 <style>
 /* standalone page: keep clear of the browser bars and the system status bar, and size to the visible area */
 html,body{height:100dvh}
-.app{height:100dvh;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.app{height:100dvh;padding-top:max(var(--toppad,24px),env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
 @media (max-aspect-ratio:1/1){html,body{height:auto;min-height:100dvh}.app{height:auto}}
 </style>
 <script>
