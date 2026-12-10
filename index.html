@@ -308,10 +308,14 @@ function render(){
   return el('li',{className:(view===today&&now&&now.id===a.id?'current ':'')+(a.done?'done':'')},slot,tickBtn);
  }));
  if(!list.length)$('list').append(el('li',{className:'empty',textContent:'No activities yet. Tap ＋ Add, or pick one of ⭐ My plans.'}));
- $('plan').hidden=!store.showList;
- $('listBtn').setAttribute('aria-pressed',!!store.showList);
+ const showL=listShown();
+ $('plan').hidden=!showL;
+ $('listBtn').setAttribute('aria-pressed',showL);
  drawSlices();
 }
+/* the list shows by default on wide landscape screens; once the button is used, that choice is kept */
+const wide=matchMedia('(min-width:900px) and (min-aspect-ratio:5/4)');
+const listShown=()=>store.showList??wide.matches;
 function changed(){firstRun=false;save();render()}
 
 /* ---------- dialogs ---------- */
@@ -425,7 +429,8 @@ $('prev').onclick=()=>shift(-1);
 $('next').onclick=()=>shift(1);
 $('date').onclick=()=>{peek=null;showHalf();view=dkey(new Date());render()};
 $('add').onclick=()=>edit();
-$('listBtn').onclick=()=>{store.showList=!store.showList;save();render()};
+$('listBtn').onclick=()=>{store.showList=!listShown();save();render()};
+wide.addEventListener?.('change',render);
 $('plans').onclick=()=>plansDialog();
 $('sound').onclick=()=>{
  soundOn=!soundOn;
@@ -437,7 +442,7 @@ if(document.fullscreenEnabled){
  $('full').hidden=false;
  $('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})};
 }
-const VERSION='e79d27 · 10 Dec 2026 11:26';
+const VERSION='e7319f · 10 Dec 2026 11:28';
 $('ver').textContent='version '+VERSION;
 applyPad();
 tick();setInterval(tick,1000);
