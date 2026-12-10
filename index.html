@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta charset="utf-8">
 <title>My Day Clock</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@600;800&display=swap">
 <style>
 /* Layout: one clock for the current 12 hours; controls beside it in landscape, above it in portrait; list hidden until asked for */
@@ -407,6 +407,12 @@ if(document.fullscreenEnabled){
 }
 tick();setInterval(tick,1000);
 </script>
+<style>
+/* standalone page: keep clear of the browser bars and the system status bar, and size to the visible area */
+html,body{height:100dvh}
+.app{height:100dvh;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+@media (max-aspect-ratio:1/1){html,body{height:auto;min-height:100dvh}.app{height:auto}}
+</style>
 <script>
 /* tablet extras: work offline, keep the screen on, ask the browser not to clear saved data */
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
