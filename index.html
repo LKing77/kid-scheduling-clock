@@ -74,6 +74,7 @@ h2{margin:0;font:600 24px var(--head)}
 .step button{width:56px;flex:none;font-size:24px}
 input,textarea,select{font:inherit;width:100%;min-height:48px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:8px 12px}
 textarea{font:13px monospace}
+.ver{position:fixed;left:6px;bottom:1px;font:9px/1 var(--body);color:var(--soft);opacity:.7;pointer-events:none;z-index:1}
 .warn{color:var(--hand);min-height:1.3em}
 @media (max-aspect-ratio:1/1){
  html,body{height:auto;min-height:100%}
@@ -114,6 +115,7 @@ textarea{font:13px monospace}
   <section class="plan" id="plan" aria-label="Timetable list" hidden><ul id="list"></ul></section>
  </div>
 </div>
+<div class="ver" id="ver"></div>
 <div class="veil" id="veil" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 
 <script>
@@ -433,6 +435,8 @@ if(document.fullscreenEnabled){
  $('full').hidden=false;
  $('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})};
 }
+const VERSION='c38ee9 · 10 Dec 2026 11:20';
+$('ver').textContent='version '+VERSION;
 applyPad();
 tick();setInterval(tick,1000);
 </script>
