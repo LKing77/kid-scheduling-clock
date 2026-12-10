@@ -133,9 +133,13 @@ const fmt=m=>{m%=1440;const h=Math.floor(m/60);return `${h%12||12}:${pad(m%60)} 
 const color=a=>COLORS[Math.max(0,ACTS.findIndex(x=>x[0]===a.icon))%COLORS.length];
 const mk=(h,m,dur,icon,name)=>({id:uid(),start:h*60+m,dur,icon,name,done:false});
 
-const sample=()=>({days:{},plans:{
+const legacySample=()=>({days:{},plans:{
  'School day':[mk(6,30,30,'🌅','Wake up'),mk(7,30,360,'🏫','School'),mk(13,30,45,'🍚','Lunch'),mk(15,0,60,'📚','Homework'),mk(17,0,60,'⚽','Play outside'),mk(19,0,45,'🍲','Dinner'),mk(21,0,30,'😴','Sleep')],
  'Free day':[mk(8,0,30,'🌅','Wake up'),mk(8,30,30,'🍳','Breakfast'),mk(9,30,45,'📖','Reading'),mk(10,30,90,'🧩','Play'),mk(12,30,45,'🍚','Lunch'),mk(14,0,60,'🎨','Art'),mk(17,0,60,'⚽','Play outside'),mk(19,0,45,'🍲','Dinner'),mk(21,0,30,'😴','Sleep')]
+}});
+/* what a fresh install starts with: LK's own weekday plan, Monday to Friday */
+const sample=()=>({days:{},auto:{},src:{},topPad:40,week:{0:'',1:'weekday',2:'weekday',3:'weekday',4:'weekday',5:'weekday',6:''},plans:{
+ 'weekday':[mk(6,30,30,'🌅','Wake up'),mk(8,30,510,'🏫','School'),mk(17,0,120,'📚','Homework'),mk(19,30,60,'🍲','Dinner'),mk(20,30,30,'🚿','Bath'),mk(21,0,90,'🧩','Play'),mk(22,30,90,'😴','Sleep')]
 }});
 const valid=s=>s&&typeof s.days==='object'&&typeof s.plans==='object';
 let store,canSave=true,firstRun=false;
@@ -152,7 +156,7 @@ function migrate(){
  if(store.week)return;
  store.week={};
  DAYS.forEach((d,i)=>{const n=i%6?'School day':'Free day';store.week[i]=Object.hasOwn(store.plans,n)?n:''});
- const t=dkey(new Date()),ex=sample().plans['Free day'];
+ const t=dkey(new Date()),ex=legacySample().plans['Free day'];
  for(const k in store.days)if(k>=t&&sig(store.days[k])===sig(ex))delete store.days[k];
 }
 migrate();
@@ -460,7 +464,7 @@ if(document.fullscreenEnabled){
  $('full').hidden=false;
  $('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})};
 }
-const VERSION='4d5c7c · 10 Dec 2026 11:40';
+const VERSION='27bab2 · 10 Dec 2026 11:44';
 $('ver').textContent='version '+VERSION;
 applyPad();
 tick();setInterval(tick,1000);
