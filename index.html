@@ -144,6 +144,7 @@ const sig=l=>JSON.stringify(l.map(a=>[a.start,a.dur,a.name,!!a.done]).sort((x,y)
 /* add the weekly routine to data saved by the first version */
 function migrate(){
  store.auto=store.auto||{};
+ store.src=store.src||{};
  if(store.week)return;
  store.week={};
  DAYS.forEach((d,i)=>{const n=i%6?'School day':'Free day';store.week[i]=Object.hasOwn(store.plans,n)?n:''});
@@ -160,6 +161,17 @@ const changedDay=k=>!!store.days[k]&&!store.auto[k];
 /* a date you changed keeps its own list; today and later follow the weekday plan; past days show what was recorded */
 const items=k=>(changedDay(k)||k<dkey(new Date())?store.days[k]||[]:routine(k)).slice().sort((a,b)=>a.start-b.start);
 const setDay=(k,list)=>{store.days[k]=list;delete store.auto[k]};
+/* the plan a day came from: the one picked for that date, else the weekday plan */
+const srcPlan=k=>{const n=store.src[k]&&Object.hasOwn(store.plans,store.src[k])?store.src[k]:store.week[weekday(k)];return n&&Object.hasOwn(store.plans,n)?n:''};
+const shape=l=>JSON.stringify(l.map(a=>[a.start,a.dur,a.name,a.icon]).sort((x,y)=>x[0]-y[0]));
+const differs=(k,n)=>shape(items(k))!==shape(store.plans[n]);
+const usedOn=n=>Object.values(store.week).filter(x=>x===n).length;
+function updatePlan(n,k){
+ store.plans[n]=copy(items(k));
+ delete store.src[k];
+ if(k>=dkey(new Date())){delete store.days[k];delete store.auto[k]}
+ changed();
+}
 function record(){const t=dkey(new Date());if(!changedDay(t)){store.days[t]=routine(t);store.auto[t]=true;save()}}
 const current=()=>{const n=new Date(),m=n.getHours()*60+n.getMinutes();const l=items(dkey(n));return{m,now:l.find(a=>a.start<=m&&m<a.start+a.dur),next:l.find(a=>a.start>m)}};
 
@@ -272,8 +284,15 @@ function render(){
  const left=now?now.start+now.dur-m:0;
  const mins=x=>x>=60?`${Math.floor(x/60)} h ${x%60} min`:`${x} min`;
  $('nextText').textContent=(now?`${mins(left)} left. `:'')+(next?`Next: ${next.icon} ${next.name} at ${fmt(next.start)}`:'Nothing else today.');
- $('note').textContent=!canSave?'This browser is not saving. Changes will be lost when you close it.':view<today&&!store.days[view]?'Nothing was recorded that day':'';
- $('note').hidden=!$('note').textContent;
+ const sp=srcPlan(view),upd=view>=today&&changedDay(view)&&sp&&differs(view,sp);
+ const noteText=!canSave?'This browser is not saving. Changes will be lost when you close it.':view<today&&!store.days[view]?'Nothing was recorded that day':upd?`Changed from ${sp}. `:'';
+ const nb=el('button',{textContent:'💾 Update plan',hidden:!upd||!canSave,onclick:()=>{
+  const n=usedOn(sp);
+  if(!nb.dataset.sure){nb.dataset.sure=1;nb.textContent=n>1?`Tap again: change ${sp} for ${n} days`:`Tap again: change ${sp}`;return}
+  updatePlan(sp,view)}});
+ nb.style.minHeight='36px';
+ $('note').replaceChildren(noteText,nb);
+ $('note').hidden=!noteText&&nb.hidden;
  const list=items(view);
  $('list').replaceChildren(...list.map(a=>{
   const slot=el('button',{className:'slot',onclick:()=>edit(a)},el('span',{className:'ic',textContent:a.icon}),
@@ -351,13 +370,18 @@ function plansDialog(msg=''){
  const rows=Object.keys(store.plans).map(n=>{
   const use=el('button',{textContent:'Use '+n,onclick:()=>{
    if(items(view).length&&!use.dataset.sure){use.dataset.sure=1;use.textContent='Tap again to replace this day';return}
-   setDay(view,copy(store.plans[n]));close();changed()}});
+   setDay(view,copy(store.plans[n]));store.src[view]=n;close();changed()}});
   use.style.flex='1';
+  const upBtn=el('button',{textContent:'💾',hidden:!items(view).length,onclick:()=>{
+   const c=usedOn(n);
+   if(!upBtn.dataset.sure){upBtn.dataset.sure=1;upBtn.textContent=c>1?`Change ${n} for ${c} days?`:`Change ${n}?`;status.textContent=`This replaces ${n} with the timetable on screen.`;return}
+   updatePlan(n,view);plansDialog(`Updated ${n}.`)}});
+  upBtn.setAttribute('aria-label','Update plan '+n+' with this day');upBtn.title='Update this plan with the day on screen';
   const del=el('button',{textContent:'🗑',onclick:()=>{
    if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Delete?';return}
    delete store.plans[n];for(const i in store.week)if(store.week[i]===n)store.week[i]='';changed();plansDialog('Deleted '+n)}});
   del.setAttribute('aria-label','Delete plan '+n);
-  return el('div',{className:'row'},use,del);
+  return el('div',{className:'row'},use,upBtn,del);
  });
  const name=el('input',{id:'planName',placeholder:'Name this day, e.g. Saturday',maxLength:30});
  const keep=el('button',{className:'main',textContent:'Save this day as a plan',onclick:()=>{
@@ -376,7 +400,7 @@ function plansDialog(msg=''){
   if(!items(view).length){status.textContent='Add an activity first.';return}
   const n=dayName+' plan';
   if(Object.hasOwn(store.plans,n)&&!every.dataset.sure){every.dataset.sure=1;every.textContent=`Tap again to replace ${n}`;return}
-  store.plans[n]=copy(items(view));store.week[weekday(view)]=n;
+  store.plans[n]=copy(items(view));store.week[weekday(view)]=n;delete store.src[view];
   if(view>=dkey(new Date())){delete store.days[view];delete store.auto[view]}
   changed();plansDialog(`Every ${dayName} now uses this timetable.`)}});
  const reset=el('button',{textContent:'↺ Go back to the weekday plan',hidden:!changedDay(view)||view<dkey(new Date()),onclick:()=>{delete store.days[view];close();changed()}});
