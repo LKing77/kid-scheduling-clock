@@ -41,6 +41,8 @@ button:disabled{opacity:.4;cursor:default}
 .slice{cursor:pointer}
 .slice:focus-visible{outline:none;stroke:var(--ink);stroke-width:3}
 .digital{font:600 30px/1 var(--head);font-variant-numeric:tabular-nums;white-space:nowrap}
+.digital{display:flex;flex-direction:column;align-items:center;gap:2px}
+.digital .dt{font:600 15px/1 var(--head);color:var(--soft);letter-spacing:.02em}
 .digital small{display:none}
 .now{min-width:0;font-size:13px}
 .now b{display:block;font:600 17px/1.2 var(--head)}
@@ -268,7 +270,7 @@ function tick(){
  c.m.setAttribute('transform',`rotate(${mi*6+s/10})`);
  c.s.setAttribute('transform',`rotate(${s*6})`);
  const part=h<12?'morning':h<18?'afternoon':'night';
- $('digital').replaceChildren(`${h%12||12}:${pad(mi)}`,el('small',{textContent:part}));
+ $('digital').replaceChildren(el('span',{className:'dt',textContent:`${pad(n.getDate())}/${pad(n.getMonth()+1)}/${n.getFullYear()}`}),`${h%12||12}:${pad(mi)}`,el('small',{textContent:part}));
  $('digital').setAttribute('aria-label',`The time is ${fmt(h*60+mi)}`);
  const stamp=h*60+mi;if(stamp===lastMin)return;
  const started=lastMin>=0;lastMin=stamp;
@@ -435,7 +437,7 @@ if(document.fullscreenEnabled){
  $('full').hidden=false;
  $('full').onclick=()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})};
 }
-const VERSION='c38ee9 · 10 Dec 2026 11:20';
+const VERSION='e79d27 · 10 Dec 2026 11:26';
 $('ver').textContent='version '+VERSION;
 applyPad();
 tick();setInterval(tick,1000);

@@ -1,5 +1,5 @@
 /* saved copy first, so it opens instantly offline or on Wi-Fi with no internet; refreshed quietly when online */
-const CACHE='my-day-clock-fa168bdc';
+const CACHE='my-day-clock-cb75bb60';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>Promise.all(FILES.map(f=>fetch(new Request(f,{cache:'reload'})).then(r=>{if(!r.ok)throw 0;return c.put(f,r)})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('my-day-clock-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
